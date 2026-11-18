@@ -1,0 +1,457 @@
+<Window x:Class="WattLens.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WattLens"
+        Title="WattLens" Width="860" Height="760" MinWidth="640" MinHeight="480"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
+  <Grid Background="{StaticResource Bg}">
+    <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+
+      <!-- ===== POWER ===== -->
+      <TabItem Header="Power">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,12,0">
+            <Border Style="{StaticResource Card}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock x:Name="BigState" Style="{StaticResource Label}" Text="READING SENSORS…"/>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="BigArrow" Text="" FontSize="26" Margin="0,0,8,14" VerticalAlignment="Bottom"/>
+                    <TextBlock x:Name="BigWatts" Text="--" FontSize="60" FontWeight="SemiBold"/>
+                    <TextBlock Text="W" FontSize="24" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="8,0,0,14"/>
+                  </StackPanel>
+                  <TextBlock x:Name="BigSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="16,0,0,0">
+                  <TextBlock Text="POWER PLAN" Style="{StaticResource Label}"/>
+                  <ComboBox x:Name="PlanBox" Width="190" SelectionChanged="PlanBox_SelectionChanged"/>
+                  <Button Content="Battery settings…" Margin="0,8,0,0" HorizontalAlignment="Left" Click="OpenBatterySettings_Click"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <UniformGrid Columns="4" Margin="0,0,-12,0">
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="BATTERY" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="PctText" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="PctSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock x:Name="TimeLabel" Text="TIME LEFT" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="TimeText" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="TimeSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="ENERGY" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="WhText" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="WhSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="HOTTEST SENSOR" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="TempText" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="TempSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="0">
+                    <Run Text="▲ into battery" Foreground="#60A5FA"/><Run Text="    "/><Run Text="▼ drawn from battery" Foreground="#FBBF24"/>
+                  </TextBlock>
+                  <TextBlock Text="Last 15 minutes" Style="{StaticResource H}" Margin="0"/>
+                </DockPanel>
+                <local:LineChart x:Name="LiveChart" Height="190"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Note}" Text="Windows measures power at the battery. On battery, that's everything the laptop uses. When plugged in, only the power going into the battery is measured. The laptop's own use while on the charger isn't reported."/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===== THERMAL ===== -->
+      <TabItem Header="Thermal">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,12,0">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Temperature sensors" Style="{StaticResource H}"/>
+                <ItemsControl x:Name="ThermalList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,4" Opacity="{Binding RowOpacity}">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="80"/>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="70"/>
+                          <ColumnDefinition Width="190"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Background="#272B35" CornerRadius="4" Height="8" VerticalAlignment="Center" Margin="0,0,12,0">
+                          <Border Background="{Binding BarBrush}" CornerRadius="4" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
+                        </Border>
+                        <TextBlock Grid.Column="2" Text="{Binding TempText}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding LimitText}" Foreground="{Binding LimitBrush}" FontSize="12" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Hottest sensor, last 15 minutes" Style="{StaticResource H}"/>
+                <local:LineChart x:Name="TempChart" Height="170" IncludeZero="False" MinSpan="5"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Note}" Text="These are the firmware's thermal zones. The Surface firmware doesn't say which zone is the CPU, SSD or battery. A passive limit below 100% means the firmware is slowing the processor to cool it down. Zero or impossible readings are kept in this list but left out of the hottest-sensor figure."/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===== BATTERY ===== -->
+      <TabItem Header="Battery">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,12,0">
+            <UniformGrid Columns="3" Margin="0,0,-12,0">
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="HEALTH" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="HealthText" Style="{StaticResource Value}" FontSize="34" Text="--"/>
+                  <TextBlock x:Name="HealthSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="CHARGE CYCLES" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="CycleText" Style="{StaticResource Value}" FontSize="34" Text="--"/>
+                  <TextBlock x:Name="CycleSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="FULL CHARGE CAPACITY" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="CapText" Style="{StaticResource Value}" FontSize="34" Text="--"/>
+                  <TextBlock x:Name="CapSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Charger" Style="{StaticResource H}"/>
+                <Grid x:Name="AdapterGrid">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="180"/>
+                    <ColumnDefinition/>
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                  </Grid.RowDefinitions>
+                  <TextBlock Text="Connected" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="AcText" Grid.Column="1" Margin="0,3"/>
+                  <TextBlock Grid.Row="1" Text="Power into battery" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="ChargeText" Grid.Row="1" Grid.Column="1" Margin="0,3"/>
+                  <TextBlock Grid.Row="2" Text="Charging state" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="ChargeStateText" Grid.Row="2" Grid.Column="1" Margin="0,3" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Row="3" Text="Battery voltage" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="VoltText" Grid.Row="3" Grid.Column="1" Margin="0,3"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Details" Style="{StaticResource H}"/>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="180"/>
+                    <ColumnDefinition/>
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                  </Grid.RowDefinitions>
+                  <TextBlock Text="Device" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="ModelText" Grid.Column="1" Margin="0,3"/>
+                  <TextBlock Grid.Row="1" Text="Battery" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="BatNameText" Grid.Row="1" Grid.Column="1" Margin="0,3"/>
+                  <TextBlock Grid.Row="2" Text="Design capacity" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="DesignText" Grid.Row="2" Grid.Column="1" Margin="0,3" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Row="3" Text="Chemistry" Foreground="{StaticResource Muted}" Margin="0,3"/>
+                  <TextBlock x:Name="ChemText" Grid.Row="3" Grid.Column="1" Margin="0,3"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Capacity history" Style="{StaticResource H}"/>
+                <TextBlock x:Name="CapHistSub" Style="{StaticResource Sub}" Margin="0,-6,0,8" Text="Loading Windows' power event log…"/>
+                <local:LineChart x:Name="CapChart" Height="150" IncludeZero="False" MinSpan="2" GapSeconds="999999999"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Note}" Text="Health = full charge capacity ÷ design capacity. Lithium-ion batteries are usually considered worn below about 80%. WattLens reads these values straight from the battery driver, so it works even when 'powercfg /batteryreport' fails. Capacity history comes from the full-charge capacity Windows logs each time you plug in or unplug."/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===== ADAPTER ===== -->
+      <TabItem x:Name="AdapterTab" Header="Adapter">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,12,0">
+            <UniformGrid Columns="3" Margin="0,0,-12,0">
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="CHARGER" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="AdConn" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="AdConnSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="POWER INTO BATTERY" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="AdPower" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="AdPowerSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="CHARGING SPEED" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="AdSpeed" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="AdSpeedSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="AdSessionTitle" Text="This charge session" Style="{StaticResource H}"/>
+                <TextBlock x:Name="AdSessionSub" Style="{StaticResource Sub}" Margin="0,-6,0,8"/>
+                <local:LineChart x:Name="AdSessionW" Height="150" GapSeconds="180"/>
+                <local:LineChart x:Name="AdSessionPct" Height="110" MinY="0" MaxY="100" GapSeconds="180" Margin="0,10,0,0"/>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Plug history" Style="{StaticResource H}"/>
+                <TextBlock x:Name="PlugSub" Style="{StaticResource Sub}" Margin="0,-6,0,8" Text="Loading Windows' power event log…"/>
+                <ItemsControl x:Name="PlugList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="130"/>
+                          <ColumnDefinition Width="115"/>
+                          <ColumnDefinition Width="100"/>
+                          <ColumnDefinition Width="110"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding WhenText}" Foreground="#8A90A0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding KindText}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding DurationText}"/>
+                        <TextBlock Grid.Column="3" Text="{Binding ChangeText}"/>
+                        <TextBlock Grid.Column="4" Text="{Binding RateText}" Foreground="#8A90A0"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="PlugMore" Content="Show more" HorizontalAlignment="Left" Margin="0,8,0,0" Click="PlugMore_Click" Visibility="Collapsed"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Note}" Text="Windows doesn't let apps read the charger's rated wattage, voltage, current, USB-C Power Delivery contract or which port it's plugged into. On this laptop the USB-C manager has no readable interface. Charging speed is judged from the power that actually reaches the battery. The laptop's own use while plugged in comes on top of that, so the charger is supplying more than the number shown. Plug history comes from Windows' own event log, so it goes back further than WattLens has been installed."/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===== APPS ===== -->
+      <TabItem x:Name="AppsTab" Header="Apps">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,12,0">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                  <TextBlock x:Name="CpuTotalText" DockPanel.Dock="Right" Style="{StaticResource Sub}" Margin="0"/>
+                  <TextBlock Text="What's using power right now" Style="{StaticResource H}" Margin="0"/>
+                </DockPanel>
+                <Grid Margin="0,0,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="70"/>
+                    <ColumnDefinition Width="80"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="APP" Style="{StaticResource Label}"/>
+                  <TextBlock Grid.Column="2" Text="CPU" Style="{StaticResource Label}" HorizontalAlignment="Right"/>
+                  <TextBlock Grid.Column="3" Text="EST. POWER" Style="{StaticResource Label}" HorizontalAlignment="Right"/>
+                </Grid>
+                <ItemsControl x:Name="AppList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="200"/>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="70"/>
+                          <ColumnDefinition Width="80"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                          <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding CountText, Mode=OneWay}" Foreground="#8A90A0" FontSize="11"/>
+                        </TextBlock>
+                        <Border Grid.Column="1" Background="#272B35" CornerRadius="4" Height="8" VerticalAlignment="Center" Margin="8,0,12,0">
+                          <Border Background="#FBBF24" CornerRadius="4" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
+                        </Border>
+                        <TextBlock Grid.Column="2" Text="{Binding CpuText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding EstText}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="AppsEmpty" Style="{StaticResource Sub}" Text="Measuring… (takes one sample)"/>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="AppsNote" Style="{StaticResource Note}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===== HISTORY ===== -->
+      <TabItem x:Name="HistoryTab" Header="History">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,12,0">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+              <Button Content="1 hour" Tag="1" Click="Range_Click"/>
+              <Button Content="6 hours" Tag="6" Click="Range_Click"/>
+              <Button Content="24 hours" Tag="24" Click="Range_Click"/>
+              <Button Content="7 days" Tag="168" Click="Range_Click"/>
+              <Button Content="Open data folder" Margin="18,0,0,0" Click="OpenData_Click"/>
+            </StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="HistTitle" Text="Power" Style="{StaticResource H}"/>
+                <TextBlock x:Name="HistSummary" Style="{StaticResource Sub}" Margin="0,-6,0,8"/>
+                <local:LineChart x:Name="HistWatts" Height="190" GapSeconds="180"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Battery level" Style="{StaticResource H}"/>
+                <local:LineChart x:Name="HistPct" Height="140" MinY="0" MaxY="100" GapSeconds="180"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Sessions" Style="{StaticResource H}"/>
+                <ItemsControl x:Name="SessionList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,5">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="90"/>
+                          <ColumnDefinition Width="100"/>
+                          <ColumnDefinition Width="80"/>
+                          <ColumnDefinition Width="110"/>
+                          <ColumnDefinition Width="150"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding WhenText}" Foreground="#8A90A0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding KindText}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding DurationText}"/>
+                        <TextBlock Grid.Column="3" Text="{Binding ChangeText}"/>
+                        <TextBlock Grid.Column="4" Text="{Binding AvgText}"/>
+                        <TextBlock Grid.Column="5" Text="{Binding ProjText}" Foreground="#8A90A0"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="SessionsEmpty" Style="{StaticResource Sub}" Text="No sessions yet. History is saved every 10 seconds while WattLens runs, including from the tray."/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===== SETTINGS ===== -->
+      <TabItem Header="Settings">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,12,0">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="General" Style="{StaticResource H}"/>
+                <CheckBox x:Name="SetStartup" Content="Start with Windows (in the tray)"/>
+                <CheckBox x:Name="SetMini" Content="Show floating meter (always on top, drag to move, double-click to open)" Click="SetMini_Click"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6">
+                  <TextBlock Text="Update every" VerticalAlignment="Center"/>
+                  <TextBox x:Name="SetFast"/>
+                  <TextBlock Text="seconds while visible, and every" VerticalAlignment="Center"/>
+                  <TextBox x:Name="SetSlow"/>
+                  <TextBlock Text="seconds in the tray" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,6">
+                  <TextBlock Text="Keep history for" VerticalAlignment="Center"/>
+                  <TextBox x:Name="SetDays"/>
+                  <TextBlock Text="days" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Alerts" Style="{StaticResource H}"/>
+                <StackPanel Orientation="Horizontal">
+                  <CheckBox x:Name="AlDrain" Content="High drain: above"/>
+                  <TextBox x:Name="AlDrainW"/>
+                  <TextBlock Text="W for 2 minutes" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <CheckBox x:Name="AlCharge" Content="Charge limit reminder at"/>
+                  <TextBox x:Name="AlChargePct"/>
+                  <TextBlock Text="%" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <CheckBox x:Name="AlLow" Content="Low battery at"/>
+                  <TextBox x:Name="AlLowPct"/>
+                  <TextBlock Text="%" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <CheckBox x:Name="AlHot" Content="Any sensor above"/>
+                  <TextBox x:Name="AlHotC"/>
+                  <TextBlock Text="°C" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="Measurement" Style="{StaticResource H}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6">
+                  <TextBlock Text="Idle baseline" VerticalAlignment="Center" Width="150"/>
+                  <TextBox x:Name="SetBaseline"/>
+                  <TextBlock Text="W  (screen and system at idle; the rest is split between apps)" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,6">
+                  <TextBlock Text="Design capacity" VerticalAlignment="Center" Width="150"/>
+                  <TextBox x:Name="SetDesign"/>
+                  <TextBlock Text="Wh  (leave blank to detect automatically)" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal">
+              <Button Content="Save settings" Background="#2563EB" Click="Save_Click"/>
+              <TextBlock x:Name="SavedText" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</Window>
