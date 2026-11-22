@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="WattLens">
+  <title>WattLens</title>
+  <rect width="512" height="512" rx="112" fill="#15171C"/>
+  <g fill="none" stroke="#60A5FA" stroke-linecap="round">
+    <circle cx="228" cy="228" r="130" stroke-width="44"/>
+    <path d="M334 334 L412 412" stroke-width="56"/>
+  </g>
+  <path d="M246 146 L172 244 H221 L207 310 L285 205 H235 Z" fill="#FBBF24" stroke="#FBBF24" stroke-width="10" stroke-linejoin="round"/>
+</svg>

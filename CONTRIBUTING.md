@@ -23,7 +23,7 @@ Don't commit build output, local data, secrets, or real battery history. Screens
 
 ## Releases
 
-1. Update `<Version>` in `WattLens.csproj` and `CHANGELOG.md`, then merge to `main`.
+1. Update `<Version>` in `src/WattLens/WattLens.csproj` and `CHANGELOG.md`, then merge to `main`.
 2. Optionally run the **Release** workflow manually. Manual runs are dry runs that upload a 3-day artifact and publish nothing.
 3. Push a tag matching the version, such as `v2.1.0`. A suffix such as `v2.1.0-rc.1` creates a prerelease.
 

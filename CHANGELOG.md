@@ -2,6 +2,12 @@
 
 Notable changes to WattLens. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- WattLens now has its own app icon for the executable, taskbar, and windows.
+
 ## [2.0.0] - 2026-11-22
 
 ### Changed
