@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore WattLens.slnx
+
+      - run: dotnet build WattLens.slnx -c Release --no-restore -p:TreatWarningsAsErrors=true
+
+      - run: dotnet test --solution WattLens.slnx -c Release --no-build
+
+      - name: Check for vulnerable packages
+        shell: pwsh
+        run: |
+          $report = dotnet list WattLens.slnx package --vulnerable --include-transitive | Out-String
+          Write-Output $report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($report -match 'has the following vulnerable packages') { exit 1 }

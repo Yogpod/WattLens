@@ -12,8 +12,11 @@ namespace WattLens;
 
 public sealed class AppSettings
 {
-    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WattLens");
+    public static string Folder { get; private set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WattLens");
     static string FilePath => Path.Combine(Folder, "settings.json");
+
+    /// <summary>Redirects all app data. Used by snapshots and tests so they never touch the real profile.</summary>
+    internal static void UseFolder(string folder) => Folder = folder;
 
     public int FastIntervalSec { get; set; } = 2;
     public int SlowIntervalSec { get; set; } = 10;
@@ -32,25 +35,44 @@ public sealed class AppSettings
     public double? DesignWhOverride { get; set; }
     public int HistoryDays { get; set; } = 30;
 
-    public static AppSettings Load()
+    public static AppSettings Load() => Load(FilePath);
+
+    internal static AppSettings Load(string path)
     {
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            if (File.Exists(path))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings();
         }
         catch (Exception ex) { Log.Write(ex); }
         return new AppSettings();
     }
 
-    public void Save()
+    public void Save() => Save(FilePath);
+
+    internal void Save(string path)
     {
         try
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Log.Write(ex); }
+    }
+
+    /// <summary>Parses a settings field, keeping the old value for unusable input (including NaN and infinity).</summary>
+    internal static double ParseClamped(string text, double fallback, double min, double max, IFormatProvider culture) =>
+        double.TryParse(text, NumberStyles.Float, culture, out var v) && double.IsFinite(v) ? Math.Clamp(v, min, max) : fallback;
+}
+
+/// <summary>Command-line options. <c>--snapshot</c> needs a following directory or it is ignored.</summary>
+internal sealed record CommandLine(string? SnapshotDir, bool LiveSensors, bool StartInTray)
+{
+    public static CommandLine Parse(string[] args)
+    {
+        int i = Array.IndexOf(args, "--snapshot");
+        string? dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        return new CommandLine(dir, args.Contains("--live-sensors"), args.Contains("--tray"));
     }
 }
 
@@ -89,6 +111,17 @@ public sealed record PowerPlan(string Guid, string Name, bool Active)
 
 public static class PowerPlans
 {
+    /// <summary>When set, plans come from this list instead of powercfg.</summary>
+    internal static IReadOnlyList<PowerPlan>? Override { get; set; }
+
+    /// <summary>When true, SetActive does nothing. Snapshots must never change the power plan.</summary>
+    internal static bool ReadOnly { get; set; }
+
+    internal static List<PowerPlan> Parse(string output) =>
+        Regex.Matches(output, @"GUID:\s*([0-9a-fA-F-]{36})\s+\((.+?)\)(\s*\*)?")
+            .Select(m => new PowerPlan(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Success))
+            .ToList();
+
     static string Run(string args)
     {
         var psi = new ProcessStartInfo("powercfg", args)
@@ -103,17 +136,14 @@ public static class PowerPlans
 
     public static List<PowerPlan> List()
     {
-        try
-        {
-            return Regex.Matches(Run("/list"), @"GUID:\s*([0-9a-fA-F-]{36})\s+\((.+?)\)(\s*\*)?")
-                .Select(m => new PowerPlan(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Success))
-                .ToList();
-        }
+        if (Override != null) return Override.ToList();
+        try { return Parse(Run("/list")); }
         catch (Exception ex) { Log.Write(ex); return new List<PowerPlan>(); }
     }
 
     public static void SetActive(string guid)
     {
+        if (ReadOnly) return;
         try { Run("/setactive " + guid); } catch (Exception ex) { Log.Write(ex); }
     }
 }
@@ -148,7 +178,7 @@ public sealed class ProcUsage
 }
 
 /// <summary>Per-app CPU share over the sampling interval, used to split battery drain between apps.</summary>
-public sealed class ProcessTracker
+public sealed class ProcessTracker : IProcessSource
 {
     Dictionary<int, (string Name, TimeSpan Cpu)> prev = new();
     DateTime prevTime = DateTime.MinValue;
@@ -177,31 +207,41 @@ public sealed class ProcessTracker
         List<ProcUsage>? result = null;
         if (prevTime != DateTime.MinValue)
         {
-            double capacity = (now - prevTime).TotalSeconds * Environment.ProcessorCount;
-            var agg = new Dictionary<string, double>();
-            foreach (var (pid, (name, cpu)) in cur)
-            {
-                if (!prev.TryGetValue(pid, out var old) || old.Name != name) continue;
-                double d = (cpu - old.Cpu).TotalSeconds;
-                if (d > 0) agg[name] = agg.GetValueOrDefault(name) + d;
-            }
-            double total = agg.Values.Sum();
-            TotalCpuPct = capacity > 0 ? total / capacity * 100 : 0;
-            result = agg
-                .Select(kv => new ProcUsage
-                {
-                    Name = kv.Key,
-                    Count = counts.GetValueOrDefault(kv.Key, 1),
-                    CpuPct = capacity > 0 ? kv.Value / capacity * 100 : 0,
-                    EstW = total > 0 ? activeW * kv.Value / total : 0,
-                })
-                .OrderByDescending(u => u.CpuPct)
-                .Take(15)
-                .ToList();
+            result = Aggregate(prev, cur, counts, (now - prevTime).TotalSeconds, Environment.ProcessorCount, activeW, out double totalPct);
+            TotalCpuPct = totalPct;
         }
         prev = cur;
         prevTime = now;
         return result;
+    }
+
+    internal static List<ProcUsage> Aggregate(
+        IReadOnlyDictionary<int, (string Name, TimeSpan Cpu)> before,
+        IReadOnlyDictionary<int, (string Name, TimeSpan Cpu)> after,
+        IReadOnlyDictionary<string, int> counts,
+        double elapsedSeconds, int processorCount, double activeW, out double totalCpuPct)
+    {
+        double capacity = elapsedSeconds * processorCount;
+        var agg = new Dictionary<string, double>();
+        foreach (var (pid, (name, cpu)) in after)
+        {
+            if (!before.TryGetValue(pid, out var old) || old.Name != name) continue;
+            double d = (cpu - old.Cpu).TotalSeconds;
+            if (d > 0) agg[name] = agg.GetValueOrDefault(name) + d;
+        }
+        double total = agg.Values.Sum();
+        totalCpuPct = capacity > 0 ? total / capacity * 100 : 0;
+        return agg
+            .Select(kv => new ProcUsage
+            {
+                Name = kv.Key,
+                Count = counts.GetValueOrDefault(kv.Key, 1),
+                CpuPct = capacity > 0 ? kv.Value / capacity * 100 : 0,
+                EstW = total > 0 ? activeW * kv.Value / total : 0,
+            })
+            .OrderByDescending(u => u.CpuPct)
+            .Take(15)
+            .ToList();
     }
 }
 
@@ -227,9 +267,11 @@ public sealed class Session
 
 public sealed class HistoryStore
 {
-    public static readonly string Dir = Path.Combine(AppSettings.Folder, "history");
-    const string Header = "time,percent,net_w,on_ac,max_temp_c,remaining_wh";
+    public string Dir { get; }
+    internal const string Header = "time,percent,net_w,on_ac,max_temp_c,remaining_wh";
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public HistoryStore(string? dir = null) => Dir = dir ?? Path.Combine(AppSettings.Folder, "history");
 
     public void Append(Sample s)
     {
@@ -237,22 +279,37 @@ public sealed class HistoryStore
         {
             Directory.CreateDirectory(Dir);
             string file = Path.Combine(Dir, s.Time.ToString("yyyy-MM-dd", Inv) + ".csv");
-            string line = string.Join(",",
-                s.Time.ToString("yyyy-MM-ddTHH:mm:ss", Inv),
-                s.Percent.ToString("0.#", Inv),
-                s.NetW.ToString("0.##", Inv),
-                s.PowerOnline ? "1" : "0",
-                s.MaxTempC?.ToString("0.#", Inv) ?? "",
-                s.RemainingWh.ToString("0.##", Inv));
-            File.AppendAllText(file, (File.Exists(file) ? "" : Header + "\n") + line + "\n");
+            File.AppendAllText(file, (File.Exists(file) ? "" : Header + "\n") + FormatLine(s) + "\n");
         }
         catch (Exception ex) { Log.Write(ex); }
     }
 
-    public List<HistPoint> Load(DateTime from)
+    internal static string FormatLine(Sample s) => string.Join(",",
+        s.Time.ToString("yyyy-MM-ddTHH:mm:ss", Inv),
+        s.Percent.ToString("0.#", Inv),
+        s.NetW.ToString("0.##", Inv),
+        s.PowerOnline ? "1" : "0",
+        s.MaxTempC?.ToString("0.#", Inv) ?? "",
+        s.RemainingWh.ToString("0.##", Inv));
+
+    /// <summary>Returns null for the header, blank lines, and malformed rows.</summary>
+    internal static HistPoint? ParseLine(string line)
+    {
+        var f = line.Trim().Split(',');
+        if (f.Length < 6 || !DateTime.TryParse(f[0], Inv, DateTimeStyles.None, out var t)) return null;
+        double.TryParse(f[1], NumberStyles.Float, Inv, out var pct);
+        double.TryParse(f[2], NumberStyles.Float, Inv, out var w);
+        double.TryParse(f[5], NumberStyles.Float, Inv, out var rem);
+        double? temp = double.TryParse(f[4], NumberStyles.Float, Inv, out var tc) ? tc : null;
+        return new HistPoint(t, pct, w, f[3] == "1", temp, rem);
+    }
+
+    public List<HistPoint> Load(DateTime from) => Load(from, DateTime.Today);
+
+    internal List<HistPoint> Load(DateTime from, DateTime today)
     {
         var pts = new List<HistPoint>();
-        for (var day = from.Date; day <= DateTime.Today; day = day.AddDays(1))
+        for (var day = from.Date; day <= today; day = day.AddDays(1))
         {
             string file = Path.Combine(Dir, day.ToString("yyyy-MM-dd", Inv) + ".csv");
             if (!File.Exists(file)) continue;
@@ -266,24 +323,20 @@ public sealed class HistoryStore
             catch { continue; }
             foreach (var line in lines)
             {
-                var f = line.Trim().Split(',');
-                if (f.Length < 6 || !DateTime.TryParse(f[0], Inv, DateTimeStyles.None, out var t) || t < from) continue;
-                double.TryParse(f[1], NumberStyles.Float, Inv, out var pct);
-                double.TryParse(f[2], NumberStyles.Float, Inv, out var w);
-                double.TryParse(f[5], NumberStyles.Float, Inv, out var rem);
-                double? temp = double.TryParse(f[4], NumberStyles.Float, Inv, out var tc) ? tc : null;
-                pts.Add(new HistPoint(t, pct, w, f[3] == "1", temp, rem));
+                if (ParseLine(line) is { } p && p.T >= from) pts.Add(p);
             }
         }
         return pts;
     }
 
-    public void Prune(int days)
+    public void Prune(int days) => Prune(days, DateTime.Today);
+
+    internal void Prune(int days, DateTime today)
     {
         try
         {
             if (!Directory.Exists(Dir)) return;
-            var cutoff = DateTime.Today.AddDays(-Math.Max(1, days));
+            var cutoff = today.AddDays(-Math.Max(1, days));
             foreach (var f in Directory.GetFiles(Dir, "*.csv"))
                 if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f), "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d) && d < cutoff)
                     File.Delete(f);
@@ -336,10 +389,10 @@ public sealed class Alerts
     DateTime highSince = DateTime.MinValue, lastDrain = DateTime.MinValue, lastHot = DateTime.MinValue;
     bool chargeNotified, lowNotified;
 
-    public List<(string Title, string Body)> Check(Sample s, double avgDischargeW, AppSettings c)
+    public List<(string Title, string Body)> Check(Sample s, double avgDischargeW, AppSettings c, DateTime? at = null)
     {
         var outList = new List<(string, string)>();
-        var now = DateTime.Now;
+        var now = at ?? DateTime.Now;
 
         if (c.AlertHighDrain && s.Discharging && avgDischargeW >= c.HighDrainW)
         {

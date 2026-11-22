@@ -427,7 +427,7 @@ public partial class MainWindow : Window
         SessionsEmpty.Visibility = sessions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    static List<HistPoint> Downsample(List<HistPoint> pts, int n)
+    internal static List<HistPoint> Downsample(List<HistPoint> pts, int n)
     {
         if (n <= 1) return pts;
         var result = new List<HistPoint>();
@@ -446,8 +446,8 @@ public partial class MainWindow : Window
 
     void OpenData_Click(object sender, RoutedEventArgs e)
     {
-        Directory.CreateDirectory(HistoryStore.Dir);
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{HistoryStore.Dir}\"") { UseShellExecute = true });
+        Directory.CreateDirectory(sampler.History.Dir);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{sampler.History.Dir}\"") { UseShellExecute = true });
     }
 
     // ---------- power plans ----------
@@ -476,7 +476,7 @@ public partial class MainWindow : Window
     void LoadSettingsUi()
     {
         var c = App.Settings;
-        SetStartup.IsChecked = Startup.Enabled;
+        SetStartup.IsChecked = !App.IsSnapshot && Startup.Enabled;
         SetMini.IsChecked = c.ShowMiniMeter;
         SetFast.Text = c.FastIntervalSec.ToString();
         SetSlow.Text = c.SlowIntervalSec.ToString();
@@ -497,7 +497,7 @@ public partial class MainWindow : Window
     {
         var c = App.Settings;
         static double D(TextBox t, double fallback, double min, double max) =>
-            double.TryParse(t.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var v) ? Math.Clamp(v, min, max) : fallback;
+            AppSettings.ParseClamped(t.Text, fallback, min, max, CultureInfo.CurrentCulture);
 
         c.FastIntervalSec = (int)D(SetFast, c.FastIntervalSec, 1, 60);
         c.SlowIntervalSec = (int)D(SetSlow, c.SlowIntervalSec, 2, 300);

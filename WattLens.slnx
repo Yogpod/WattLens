@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/WattLens.Tests/WattLens.Tests.csproj" />
+  </Folder>
+  <Project Path="WattLens.csproj" />
+</Solution>

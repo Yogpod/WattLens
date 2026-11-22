@@ -6,12 +6,24 @@ using System.Threading.Tasks;
 
 namespace WattLens;
 
+public interface ISensorSource
+{
+    Sample Read();
+    BatteryInfo ReadInfo(AppSettings settings);
+}
+
+public interface IProcessSource
+{
+    double TotalCpuPct { get; }
+    List<ProcUsage>? Sample(double activeW);
+}
+
 /// <summary>Reads sensors on a background thread at a fast rate while something is on screen, slowly otherwise.</summary>
 public sealed class Sampler
 {
     readonly AppSettings settings;
-    readonly Sensors sensors = new();
-    readonly ProcessTracker procs = new();
+    readonly ISensorSource sensors;
+    readonly IProcessSource procs;
     public readonly HistoryStore History = new();
     public readonly List<Sample> Live = new();
 
@@ -27,21 +39,25 @@ public sealed class Sampler
     DateTime lastLog = DateTime.MinValue, lastInfo = DateTime.MinValue;
     CancellationTokenSource? wake;
 
-    public Sampler(AppSettings settings) => this.settings = settings;
+    public Sampler(AppSettings settings, ISensorSource? sensors = null, IProcessSource? procs = null)
+    {
+        this.settings = settings;
+        this.sensors = sensors ?? new Sensors();
+        this.procs = procs ?? new ProcessTracker();
+    }
 
     public void Start() => _ = Loop();
     public void WakeNow() => wake?.Cancel();
     public void RefreshInfo() { lastInfo = DateTime.MinValue; WakeNow(); }
 
     /// <summary>Average discharge over the last minute; single readings jump around too much to read.</summary>
-    public double AvgDischargeW
+    public double AvgDischargeW => AverageDischarge(Live, Latest, DateTime.Now);
+
+    internal static double AverageDischarge(IEnumerable<Sample> live, Sample? latest, DateTime now)
     {
-        get
-        {
-            var cutoff = DateTime.Now.AddSeconds(-60);
-            var recent = Live.Where(s => s.Time >= cutoff && s.Discharging).ToList();
-            return recent.Count > 0 ? recent.Average(s => s.DischargeW) : Latest?.DischargeW ?? 0;
-        }
+        var cutoff = now.AddSeconds(-60);
+        var recent = live.Where(s => s.Time >= cutoff && s.Discharging).ToList();
+        return recent.Count > 0 ? recent.Average(s => s.DischargeW) : latest?.DischargeW ?? 0;
     }
 
     async Task Loop()

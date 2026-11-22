@@ -15,7 +15,9 @@ public partial class App : Application
 {
     public static AppSettings Settings { get; private set; } = new();
     public static bool Exiting { get; private set; }
+    public static bool IsSnapshot { get; private set; }
 
+    string? snapshotData;
     Mutex? mutex;
     EventWaitHandle? showSignal;
     Tray? tray;
@@ -30,10 +32,21 @@ public partial class App : Application
         DispatcherUnhandledException += (_, ex) => { Log.Write(ex.Exception); ex.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Write(ex.ExceptionObject);
 
-        int snapIdx = Array.IndexOf(e.Args, "--snapshot");
-        string? snapshotDir = snapIdx >= 0 && snapIdx + 1 < e.Args.Length ? e.Args[snapIdx + 1] : null;
+        var options = CommandLine.Parse(e.Args);
+        string? snapshotDir = options.SnapshotDir;
+        SampleData? sample = null;
 
-        if (snapshotDir == null)
+        if (snapshotDir != null)
+        {
+            // Snapshots never read or write the real profile, and never change the power plan.
+            IsSnapshot = true;
+            snapshotData = Path.Combine(Path.GetTempPath(), "WattLens-snapshot-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(snapshotData);
+            AppSettings.UseFolder(snapshotData);
+            PowerPlans.ReadOnly = true;
+            if (!options.LiveSensors) sample = SampleData.Install();
+        }
+        else
         {
             mutex = new Mutex(true, "WattLens.SingleInstance", out bool created);
             if (!created)
@@ -47,16 +60,17 @@ public partial class App : Application
         }
 
         Settings = AppSettings.Load();
-        Sampler = new Sampler(Settings);
+        Sampler = new Sampler(Settings, sample, sample);
+        sample?.Seed(Sampler);
         MainWin = new MainWindow(Sampler);
         Sampler.IsFast = () => MainWin.IsVisible || mini?.IsVisible == true;
         Sampler.SampleReady += OnSample;
 
-        if (snapshotDir == null) tray = new Tray(this);
+        tray = new Tray(this);
         Sampler.Start();
 
         if (snapshotDir != null) { _ = Snapshot(snapshotDir); return; }
-        if (!e.Args.Contains("--tray")) ShowMain();
+        if (!options.StartInTray) ShowMain();
         if (Settings.ShowMiniMeter) SetMiniMeter(true);
     }
 
@@ -65,7 +79,15 @@ public partial class App : Application
         double avg = Sampler.AvgDischargeW;
         tray?.Update(s, avg);
         if (mini?.IsVisible == true) mini.Update(s, avg);
+        if (IsSnapshot) return;
         foreach (var (title, body) in alerts.Check(s, avg, Settings)) tray?.Notify(title, body);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (snapshotData != null)
+            try { Directory.Delete(snapshotData, true); } catch { /* temp folder; the OS cleans it up */ }
+        base.OnExit(e);
     }
 
     public void ShowMain()
@@ -100,8 +122,26 @@ public partial class App : Application
         Shutdown();
     }
 
-    /// <summary>Debug aid: renders every tab to PNG files and exits.</summary>
+    /// <summary>
+    /// Debug aid: renders every tab to PNG files and exits. Uses made-up data unless --live-sensors is
+    /// passed, and always keeps settings and history in a temporary folder.
+    /// </summary>
     async Task Snapshot(string dir)
+    {
+        int exitCode = 0;
+        try { await RenderSnapshot(dir); }
+        catch (Exception ex)
+        {
+            exitCode = 1;
+            try { Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "snapshot-error.txt"), ex.ToString()); } catch { }
+        }
+        Exiting = true;
+        tray?.Dispose();
+        tray = null;
+        Shutdown(exitCode);
+    }
+
+    async Task RenderSnapshot(string dir)
     {
         Directory.CreateDirectory(dir);
         MainWin.Show();
@@ -132,7 +172,5 @@ public partial class App : Application
             enc.Save(fs);
         }
         Settings.ShowMiniMeter = false;
-        Exiting = true;
-        Shutdown();
     }
 }
