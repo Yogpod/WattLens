@@ -18,6 +18,6 @@
     <Using Include="System.IO" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\WattLens.csproj" />
+    <ProjectReference Include="..\..\src\WattLens\WattLens.csproj" />
   </ItemGroup>
 </Project>

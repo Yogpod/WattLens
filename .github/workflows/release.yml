@@ -38,7 +38,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          $base = ([xml](Get-Content WattLens.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $base = ([xml](Get-Content src/WattLens/WattLens.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           if ($env:EVENT_NAME -eq 'push' -and $env:REF_TYPE -eq 'tag') {
             if ($env:REF_NAME -notmatch '^v(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$') { throw "Invalid release tag: $env:REF_NAME" }
             $core = $Matches[1]
@@ -66,7 +66,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          dotnet publish WattLens.csproj -c Release -r win-x64 --self-contained false `
+          dotnet publish src/WattLens/WattLens.csproj -c Release -r win-x64 --self-contained false `
             -p:PublishSingleFile=true -p:DebugType=none -p:Version=$env:VERSION -o artifacts/app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force artifacts/dist | Out-Null

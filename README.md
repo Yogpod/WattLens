@@ -96,7 +96,7 @@ Requires the .NET 11 SDK. `global.json` pins the version and selects Microsoft T
 ```
 dotnet build WattLens.slnx -c Release
 dotnet test --solution WattLens.slnx -c Release
-dotnet publish WattLens.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+dotnet publish src/WattLens/WattLens.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
 `WattLens.exe --snapshot <dir>` renders every tab to a PNG and exits. It uses made-up data and a temporary folder, so it doesn't touch your settings, history, or power plan. Add `--live-sensors` to render real readings, and don't share those images.
