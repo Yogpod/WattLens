@@ -1,34 +1,104 @@
 # WattLens
 
+[![CI](https://github.com/Yogpod/WattLens/actions/workflows/ci.yml/badge.svg)](https://github.com/Yogpod/WattLens/actions/workflows/ci.yml)
+
 A lightweight battery and power monitor for Windows laptops. It shows the power the
 battery reports instead of Windows' estimates. It was inspired by
 [MiniWatts](https://github.com/ResistanceTo/MiniWatts) for iOS.
 
+![Power tab showing live battery draw, time left, energy, temperature, and a 15-minute chart](docs/screenshots/power.png)
+
+*All screenshots use made-up sample data.*
+
 ## Features
 
 - **Power**: live watts into or out of the battery, a 1-minute average, time left or time to full, and a 15-minute chart
-- **Thermal**: every firmware thermal zone, with throttling shown and implausible readings left out
+- **Thermal**: every firmware thermal zone, with throttling shown and implausible readings left out of the hottest-sensor figure
 - **Battery**: health (full charge ÷ design capacity), cycle count, chemistry, and capacity history built from Windows' event log
 - **Adapter**: charging power, charging speed, the current session's charge curve, and plug history from the Kernel-Power event log
 - **Apps**: estimated power per app, worked out from each app's share of CPU time
-- **History**: 1 hour to 7 days of power and battery level, plus a session log saved as CSV in `%LOCALAPPDATA%\WattLens\history`
+- **History**: 1 hour to 7 days of power and battery level, plus a session log saved as CSV
 - **Tray icon** showing live wattage, and an **always-on-top mini meter**
 - **Alerts**: high drain, low battery, overheating, and a charge limit you set
 - **Power plan switcher**, and an option to start with Windows
 
-WattLens uses about 0.1% CPU while its window is open. In the tray it updates every 10 s.
+| Battery | Adapter |
+| --- | --- |
+| ![Battery tab](docs/screenshots/battery.png) | ![Adapter tab](docs/screenshots/adapter.png) |
+
+| Thermal | Apps |
+| --- | --- |
+| ![Thermal tab](docs/screenshots/thermal.png) | ![Apps tab](docs/screenshots/apps.png) |
+
+| History | Settings |
+| --- | --- |
+| ![History tab](docs/screenshots/history.png) | ![Settings tab](docs/screenshots/settings.png) |
+
+Mini meter: ![Mini meter](docs/screenshots/mini.png)
+
+## Requirements
+
+- 64-bit Windows on a laptop with a battery. WattLens is developed and tested on Windows 11.
+- The [.NET 11 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/11.0). Release builds are framework-dependent, which keeps the download small, so this runtime must be installed separately.
+
+## Install
+
+1. Download `WattLens-<version>-win-x64.zip` and its `.sha256` file from [Releases](https://github.com/Yogpod/WattLens/releases).
+2. Check the download in PowerShell and compare the result with the `.sha256` file:
+
+   ```powershell
+   Get-FileHash .\WattLens-<version>-win-x64.zip -Algorithm SHA256
+   ```
+
+3. Extract the zip to a permanent folder and run `WattLens.exe`.
+
+The executable isn't code-signed, so Windows SmartScreen may warn you. WattLens doesn't update itself. To upgrade, exit it from the tray and replace `WattLens.exe`.
+
+Closing the window keeps WattLens running in the tray. Use **Exit** in the tray menu to quit. Only one copy runs at a time, and starting it again opens the existing window. Run `WattLens.exe --tray` to start without opening the window.
+
+**Start with Windows** stores the current path of the executable in your user `Run` registry key, so turn it off and on again if you move the file.
+
+## Your data
+
+WattLens has no networking code, accounts, or telemetry. It stores these files in `%LOCALAPPDATA%\WattLens`:
+
+| File | Contents | Retention |
+| --- | --- | --- |
+| `settings.json` | Your settings and the mini meter's position | Until you delete it |
+| `history\YYYY-MM-DD.csv` | About every 10 s: time, battery %, net watts, on AC, hottest temperature, remaining Wh | 30 days by default (1 to 365), pruned when WattLens starts |
+| `log.txt` | Errors, including stack traces | Grows until you delete it |
+
+App names on the Apps tab are read live and never saved. To remove all stored data, exit WattLens and delete the folder. If you turned on **Start with Windows**, turn it off first.
+
+## How it works
+
+- **Battery**: WMI classes in `root\wmi` (`BatteryStatus`, `BatteryFullChargedCapacity`, `BatteryCycleCount`, `BatteryStaticData`), plus `GetSystemPowerStatus`.
+- **Temperature**: the `Win32_PerfFormattedData_Counters_ThermalZoneInformation` performance counters.
+- **Plug and capacity history**: Kernel-Power event 105 in the Windows System log.
+- **Power plans**: `powercfg /list` and `/setactive`.
+- **App estimates**: (battery draw − idle baseline) split by each app's share of CPU time.
+
+Sensors update every 2 s while a WattLens window is visible and every 10 s in the tray. Both intervals are configurable.
 
 ## Limitations
 
-Windows doesn't let apps read the charger's rated wattage, its voltage and current, or the USB-C Power Delivery
-contract. While plugged in, WattLens only sees the power going into the battery, not the laptop's total draw.
+- Windows doesn't let apps read the charger's rated wattage, its voltage and current, or the USB-C Power Delivery contract.
+- While plugged in, WattLens only sees the power going into the battery, not the laptop's total draw.
+- App power is an estimate. It can't see GPU, screen, or Wi-Fi use per app, so treat it as a ranking.
+- "Charge on hold" is inferred when the laptop is plugged in, not charging, and below 97%.
+- History is only recorded while WattLens is running.
+- Available sensors and battery details vary by laptop and driver.
 
-## Build
+## Development
 
-Requires the .NET 8 SDK.
+Requires the .NET 11 SDK. `global.json` pins the version and selects Microsoft Testing Platform.
 
 ```
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+dotnet build WattLens.slnx -c Release
+dotnet test --solution WattLens.slnx -c Release
+dotnet publish WattLens.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
-`WattLens.exe --snapshot <dir>` renders every tab to a PNG and exits, which is handy for checking UI changes.
+`WattLens.exe --snapshot <dir>` renders every tab to a PNG and exits. It uses made-up data and a temporary folder, so it doesn't touch your settings, history, or power plan. Add `--live-sensors` to render real readings, and don't share those images.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md).

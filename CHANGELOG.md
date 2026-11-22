@@ -1,0 +1,28 @@
+# Changelog
+
+Notable changes to WattLens. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [2.0.0] - 2026-11-22
+
+### Changed
+
+- **Breaking:** WattLens now requires the .NET 11 Desktop Runtime (x64) instead of .NET 8.
+- Updated `System.Management` to 11.0.0.
+- `--snapshot` now uses made-up sample data by default. Use `--live-sensors` for real readings.
+
+### Added
+
+- Automated tests, CI, and tagged releases with a SHA-256 checksum.
+- Project documentation, issue forms, and weekly dependency updates.
+
+### Fixed
+
+- `--snapshot` no longer writes to real history or saves changed settings.
+- `--snapshot` now exits with an error file if rendering fails instead of hanging.
+- Numeric settings now ignore `NaN` and infinity.
+
+## 1.0.0
+
+Initial version. It was not published as a GitHub release.
+
+[2.0.0]: https://github.com/Yogpod/WattLens/releases/tag/v2.0.0
