@@ -45,16 +45,31 @@ Mini meter: ![Mini meter](docs/screenshots/mini.png)
 
 ## Install
 
-1. Download `WattLens-<version>-win-x64.zip` and its `.sha256` file from [Releases](https://github.com/Yogpod/WattLens/releases).
+### Installer (recommended)
+
+1. Download `WattLens-<version>-win-x64-setup.exe` and its `.sha256` file from [Releases](https://github.com/Yogpod/WattLens/releases).
 2. Check the download in PowerShell and compare the result with the `.sha256` file:
 
    ```powershell
-   Get-FileHash .\WattLens-<version>-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\WattLens-<version>-win-x64-setup.exe -Algorithm SHA256
    ```
 
-3. Extract the zip to a permanent folder and run `WattLens.exe`.
+3. Run the setup. It doesn't need admin rights and installs to `%LOCALAPPDATA%\Programs\WattLens`. If the .NET runtime is missing, it offers to open the download page.
 
-The executable isn't code-signed, so Windows SmartScreen may warn you. WattLens doesn't update itself. To upgrade, exit it from the tray and replace `WattLens.exe`.
+To update, run a newer setup. It closes WattLens, replaces it, and keeps your settings and history. To remove WattLens, uninstall it from **Settings > Apps > Installed apps**. Your settings and history stay in place, as described in [Your data](#your-data).
+
+If you're moving from the zip version, exit the old copy from the tray before installing. If you use **Start with Windows**, turn it off and on again in the installed copy, then delete the old folder.
+
+### Portable zip
+
+1. Download `WattLens-<version>-win-x64.zip` and its `.sha256` file from [Releases](https://github.com/Yogpod/WattLens/releases), and check it the same way.
+2. Extract the zip to a permanent folder and run `WattLens.exe`.
+
+To upgrade the zip version, exit it from the tray and replace `WattLens.exe`.
+
+### Good to know
+
+The installer and executable aren't code-signed, so Windows SmartScreen may warn you. WattLens doesn't check for updates or update itself.
 
 Closing the window keeps WattLens running in the tray. Use **Exit** in the tray menu to quit. Only one copy runs at a time, and starting it again opens the existing window. Run `WattLens.exe --tray` to start without opening the window.
 
@@ -105,6 +120,6 @@ To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php
 
 `WattLens.exe --snapshot <dir>` renders every tab to a PNG and exits. It uses made-up data and a temporary folder, so it doesn't touch your settings, history, or power plan. Add `--live-sensors` to render real readings, and don't share those images.
 
-The app icon is in `src/WattLens/Assets`. `wattlens.svg` is the main artwork, `wattlens-16.svg` is a simplified drawing for 16 px, and `wattlens.ico` is the multi-size icon built into the executable. If you change either SVG, regenerate the `.ico`.
+The app icon is in `src/WattLens/Assets`. `wattlens.svg` is the main artwork, `wattlens-16.svg` is a simplified drawing for 16 px, and `wattlens.ico` is the multi-size icon built into the executable.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md).
