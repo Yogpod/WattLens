@@ -44,8 +44,12 @@ public sealed class PlugSession
 
 public static class PowerEvents
 {
+    /// <summary>When set, events come from here instead of the Windows event log.</summary>
+    internal static Func<List<PlugEvent>>? Override { get; set; }
+
     public static List<PlugEvent> Load()
     {
+        if (Override != null) return Override();
         var list = new List<PlugEvent>();
         try
         {
@@ -71,9 +75,14 @@ public static class PowerEvents
         }
         catch (Exception ex) { Log.Write(ex); }
 
-        // Windows sometimes logs the same state twice in a row; keep the first of each run.
+        return Dedupe(list);
+    }
+
+    /// <summary>Windows sometimes logs the same state twice in a row; keep the first of each run.</summary>
+    internal static List<PlugEvent> Dedupe(IEnumerable<PlugEvent> events)
+    {
         var deduped = new List<PlugEvent>();
-        foreach (var e in list.OrderBy(e => e.T))
+        foreach (var e in events.OrderBy(e => e.T))
             if (deduped.Count == 0 || deduped[^1].AcOnline != e.AcOnline) deduped.Add(e);
         return deduped;
     }

@@ -1,0 +1,111 @@
+name: Release
+
+# Only a pushed v*.*.* tag publishes. Manual runs, and PRs that change this file, are dry runs:
+# they build, test, and upload a short-lived artifact, and the publish job is skipped.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/release.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          $base = ([xml](Get-Content WattLens.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($env:EVENT_NAME -eq 'push' -and $env:REF_TYPE -eq 'tag') {
+            if ($env:REF_NAME -notmatch '^v(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$') { throw "Invalid release tag: $env:REF_NAME" }
+            $core = $Matches[1]
+            $suffix = $Matches[2]
+            if ($core -ne $base) { throw "Tag $env:REF_NAME does not match project version $base" }
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE -ne 0) { throw "Tag $env:REF_NAME is not on main" }
+            $version = "$core$suffix"
+            $prerelease = if ($suffix) { 'true' } else { 'false' }
+          } else {
+            $version = "$base-dryrun.$env:RUN_NUMBER"
+            $prerelease = 'true'
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+
+      - run: dotnet restore WattLens.slnx
+
+      - run: dotnet build WattLens.slnx -c Release --no-restore -p:TreatWarningsAsErrors=true
+
+      - run: dotnet test --solution WattLens.slnx -c Release --no-build
+
+      - name: Publish and package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dotnet publish WattLens.csproj -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true -p:DebugType=none -p:Version=$env:VERSION -o artifacts/app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force artifacts/dist | Out-Null
+          $zipName = "WattLens-$env:VERSION-win-x64.zip"
+          Compress-Archive -Path artifacts/app/* -DestinationPath "artifacts/dist/$zipName"
+          $hash = (Get-FileHash "artifacts/dist/$zipName" -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$PWD/artifacts/dist/$zipName.sha256", "$hash  $zipName`n")
+          Get-ChildItem artifacts/app, artifacts/dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wattlens-${{ steps.version.outputs.version }}
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: wattlens-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          $files = (Get-ChildItem dist -File).FullName
+          $flags = @('--verify-tag', '--generate-notes', '--title', $env:TAG)
+          if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' }
+          gh release create $env:TAG @files --repo $env:REPO @flags
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -53,7 +53,7 @@ public sealed class BatteryInfo
     public double? HealthPct => DesignWh is > 0 && FullWh is > 0 ? FullWh / DesignWh * 100 : null;
 }
 
-public sealed class Sensors
+public sealed class Sensors : ISensorSource
 {
     [StructLayout(LayoutKind.Sequential)]
     struct SYSTEM_POWER_STATUS
@@ -97,7 +97,7 @@ public sealed class Sensors
         try { return o[prop]?.ToString()?.Trim() ?? ""; } catch { return ""; }
     }
 
-    static double SaneRate(double mw) => mw is > 0 and < 250_000 ? mw / 1000.0 : 0;
+    internal static double SaneRate(double mw) => mw is > 0 and < 250_000 ? mw / 1000.0 : 0;
 
     public Sample Read()
     {
@@ -150,27 +150,32 @@ public sealed class Sensors
         var result = new List<ThermalReading>();
         foreach (var o in Query(cimv2, "SELECT Name, HighPrecisionTemperature, PercentPassiveLimit, ThrottleReasons FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation"))
         {
-            double tenthsK = Num(o, "HighPrecisionTemperature");
-            double c = tenthsK / 10.0 - 273.15;
-            string name = Str(o, "Name");
-            int dot = name.LastIndexOf('.');
-            if (dot >= 0) name = name[(dot + 1)..];
-            name = name.TrimStart('\\');
-            result.Add(new ThermalReading
-            {
-                Name = name,
-                Celsius = c,
-                PassiveLimit = (uint)Num(o, "PercentPassiveLimit"),
-                ThrottleReasons = (uint)Num(o, "ThrottleReasons"),
-                // Zero or absurd readings are kept for display but excluded from "hottest".
-                Plausible = tenthsK > 0 && c > -10 && c < 125,
-            });
+            result.Add(ParseThermal(Str(o, "Name"), Num(o, "HighPrecisionTemperature"),
+                (uint)Num(o, "PercentPassiveLimit"), (uint)Num(o, "ThrottleReasons")));
         }
         return result.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    internal static ThermalReading ParseThermal(string rawName, double tenthsK, uint passiveLimit, uint throttleReasons)
+    {
+        double c = tenthsK / 10.0 - 273.15;
+        string name = rawName;
+        int dot = name.LastIndexOf('.');
+        if (dot >= 0) name = name[(dot + 1)..];
+        name = name.TrimStart('\\');
+        return new ThermalReading
+        {
+            Name = name,
+            Celsius = c,
+            PassiveLimit = passiveLimit,
+            ThrottleReasons = throttleReasons,
+            // Zero or absurd readings are kept for display but excluded from "hottest".
+            Plausible = tenthsK > 0 && c > -10 && c < 125,
+        };
+    }
+
     /// <summary>The battery driver reports chemistry as four ASCII bytes, e.g. "LION".</summary>
-    static string DecodeChemistry(double raw)
+    internal static string DecodeChemistry(double raw)
     {
         uint v = (uint)raw;
         var chars = new[] { (char)(v & 0xFF), (char)((v >> 8) & 0xFF), (char)((v >> 16) & 0xFF), (char)(v >> 24) };
