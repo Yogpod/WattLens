@@ -101,6 +101,8 @@ dotnet test --solution WattLens.slnx -c Release
 dotnet publish src/WattLens/WattLens.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
+To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php), publish as shown above, and run `ISCC installer\WattLens.iss`. The setup file is written to `artifacts\installer`. It installs per user without admin rights, and running a newer setup updates the existing install.
+
 `WattLens.exe --snapshot <dir>` renders every tab to a PNG and exits. It uses made-up data and a temporary folder, so it doesn't touch your settings, history, or power plan. Add `--live-sensors` to render real readings, and don't share those images.
 
 The app icon is in `src/WattLens/Assets`. `wattlens.svg` is the main artwork, `wattlens-16.svg` is a simplified drawing for 16 px, and `wattlens.ico` is the multi-size icon built into the executable. If you change either SVG, regenerate the `.ico`.

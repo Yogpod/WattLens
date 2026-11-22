@@ -7,6 +7,7 @@ Notable changes to WattLens. The format follows [Keep a Changelog](https://keepa
 ### Added
 
 - WattLens now has its own app icon for the executable, taskbar, and windows.
+- An Inno Setup installer that installs per user, updates an existing install, and closes a running copy first.
 
 ## [2.0.0] - 2026-11-22
 

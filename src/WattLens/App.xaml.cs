@@ -20,6 +20,7 @@ public partial class App : Application
     string? snapshotData;
     Mutex? mutex;
     EventWaitHandle? showSignal;
+    EventWaitHandle? exitSignal;
     Tray? tray;
     MiniMeter? mini;
     readonly Alerts alerts = new();
@@ -57,6 +58,9 @@ public partial class App : Application
             }
             showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "WattLens.Show");
             new Thread(() => { while (showSignal.WaitOne()) Dispatcher.BeginInvoke(ShowMain); }) { IsBackground = true }.Start();
+            // The installer signals this to close a running copy cleanly before replacing it.
+            exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "WattLens.Exit");
+            new Thread(() => { if (exitSignal.WaitOne()) Dispatcher.BeginInvoke(ExitApp); }) { IsBackground = true }.Start();
         }
 
         Settings = AppSettings.Load();
