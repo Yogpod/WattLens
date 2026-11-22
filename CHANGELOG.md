@@ -2,7 +2,7 @@
 
 Notable changes to WattLens. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [2.1.0] - 2026-11-22
 
 ### Added
 
@@ -32,4 +32,5 @@ Notable changes to WattLens. The format follows [Keep a Changelog](https://keepa
 
 Initial version. It was not published as a GitHub release.
 
+[2.1.0]: https://github.com/Yogpod/WattLens/releases/tag/v2.1.0
 [2.0.0]: https://github.com/Yogpod/WattLens/releases/tag/v2.0.0
