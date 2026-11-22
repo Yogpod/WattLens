@@ -1,0 +1,50 @@
+name: Icon
+
+# Rebuilds wattlens.ico when its sources change and commits it to the same branch.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - src/WattLens/Assets/*.svg
+      - scripts/generate-icon.ps1
+      - .github/workflows/icon.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: icon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Generate icon
+        shell: powershell
+        run: ./scripts/generate-icon.ps1
+
+      - name: Commit icon if it changed
+        shell: powershell
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git add src/WattLens/Assets/wattlens.ico
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { 'Icon is already up to date.'; exit 0 }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Regenerate app icon'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git pull --rebase origin "$env:BRANCH"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push origin "HEAD:$env:BRANCH"
+          exit $LASTEXITCODE
