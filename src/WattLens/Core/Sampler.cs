@@ -14,8 +14,14 @@ public interface ISensorSource
 
 public interface IProcessSource
 {
-    double TotalCpuPct { get; }
-    List<ProcUsage>? Sample(double activeW);
+    /// <param name="batteryW">Current battery draw, or 0 when plugged in.</param>
+    /// <param name="baselineW">Idle baseline, used only when the CPU has no energy counters.</param>
+    /// <param name="cpu">Measured CPU power since the previous sample, or null without a meter.</param>
+    /// <param name="floorW">Learned CPU idle power.</param>
+    AppsReport? Sample(double batteryW, double baselineW, CpuPower? cpu, double floorW);
+
+    /// <summary>Called when tracking resumes, so the first interval isn't the whole time it was off.</summary>
+    void Reset() { }
 }
 
 /// <summary>Reads sensors on a background thread at a fast rate while something is on screen, slowly otherwise.</summary>
@@ -24,11 +30,14 @@ public sealed class Sampler
     readonly AppSettings settings;
     readonly ISensorSource sensors;
     readonly IProcessSource procs;
+    readonly ICpuPowerSource? meter;
+    readonly IdleFloor floor = new();
+    bool wasTracking;
     public readonly HistoryStore History = new();
     public readonly List<Sample> Live = new();
 
     public event Action<Sample>? SampleReady;
-    public event Action<List<ProcUsage>, double>? ProcessesReady;
+    public event Action<AppsReport>? ProcessesReady;
     public event Action<BatteryInfo>? InfoReady;
 
     public Func<bool> IsFast { get; set; } = () => false;
@@ -39,11 +48,13 @@ public sealed class Sampler
     DateTime lastLog = DateTime.MinValue, lastInfo = DateTime.MinValue;
     CancellationTokenSource? wake;
 
-    public Sampler(AppSettings settings, ISensorSource? sensors = null, IProcessSource? procs = null)
+    /// <param name="meter">CPU energy meter. Defaults to the real one only when reading real sensors.</param>
+    public Sampler(AppSettings settings, ISensorSource? sensors = null, IProcessSource? procs = null, ICpuPowerSource? meter = null)
     {
         this.settings = settings;
         this.sensors = sensors ?? new Sensors();
         this.procs = procs ?? new ProcessTracker();
+        this.meter = meter ?? (sensors == null ? RaplMeter.TryCreate() : null);
     }
 
     public void Start() => _ = Loop();
@@ -75,12 +86,18 @@ public sealed class Sampler
                 var (sample, list, info) = await Task.Run(() =>
                 {
                     var s = sensors.Read();
-                    List<ProcUsage>? l = null;
+                    // Read the meter every tick, even with the Apps tab closed, so the idle floor keeps learning.
+                    var cpu = meter?.Read();
+                    double floorW = cpu != null ? floor.Update(DateTime.Now, Math.Max(0, cpu.PackageW - cpu.GpuW)) : 0;
+                    AppsReport? l = null;
                     if (track)
                     {
-                        double active = s.Discharging ? Math.Max(0, (latestDischarge > 0 ? latestDischarge : s.DischargeW) - baseline) : 0;
-                        l = procs.Sample(active);
+                        if (!wasTracking) procs.Reset();
+                        double battery = s.Discharging ? (latestDischarge > 0 ? latestDischarge : s.DischargeW) : 0;
+                        l = procs.Sample(battery, baseline, cpu, floorW);
+                        if (l != null) l.FloorSettling = floor.Span < TimeSpan.FromMinutes(1);
                     }
+                    wasTracking = track;
                     var i = needInfo ? sensors.ReadInfo(settings) : null;
                     return (s, l, i);
                 });
@@ -99,7 +116,7 @@ public sealed class Sampler
                 }
 
                 SampleReady?.Invoke(sample);
-                if (list != null) ProcessesReady?.Invoke(list, procs.TotalCpuPct);
+                if (list != null) ProcessesReady?.Invoke(list);
             }
             catch (Exception ex) { Log.Write(ex); }
 
