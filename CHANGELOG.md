@@ -2,6 +2,17 @@
 
 Notable changes to WattLens. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The Apps tab now measures CPU power with the processor's energy counters instead of estimating it from battery draw, and shows where the power goes: apps, CPU idle, graphics, and screen & rest of the laptop. CPU power is also measured while plugged in.
+- The idle baseline setting is now only used on PCs whose processor has no energy counters.
+
+### Fixed
+
+- A nearly idle app (often WattLens itself) no longer gets blamed for most of the battery draw. Screen and system power was being split between whatever apps used any CPU.
+
 ## [2.1.0] - 2026-11-22
 
 ### Added

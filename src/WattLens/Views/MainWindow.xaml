@@ -279,6 +279,36 @@
       <TabItem x:Name="AppsTab" Header="Apps">
         <ScrollViewer>
           <StackPanel Margin="0,0,12,0">
+            <UniformGrid Columns="4" Margin="0,0,-12,0">
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="APPS" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="SplitApps" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="SplitAppsSub" Style="{StaticResource Sub}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="CPU IDLE" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="SplitIdle" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock Style="{StaticResource Sub}" Text="CPU with nothing running"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="GRAPHICS" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="SplitGpu" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock Style="{StaticResource Sub}" Text="built-in GPU"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Stat}">
+                <StackPanel>
+                  <TextBlock Text="SCREEN &amp; REST" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="SplitRest" Style="{StaticResource Value}" Text="--"/>
+                  <TextBlock x:Name="SplitRestSub" Style="{StaticResource Sub}" Text="display, Wi-Fi, memory, board"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <DockPanel Margin="0,0,0,10">
@@ -436,7 +466,7 @@
                 <StackPanel Orientation="Horizontal" Margin="0,6">
                   <TextBlock Text="Idle baseline" VerticalAlignment="Center" Width="150"/>
                   <TextBox x:Name="SetBaseline"/>
-                  <TextBlock Text="W  (screen and system at idle; the rest is split between apps)" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                  <TextBlock Text="W  (only used when the processor has no energy counters)" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,6">
                   <TextBlock Text="Design capacity" VerticalAlignment="Center" Width="150"/>

@@ -62,9 +62,6 @@ public partial class MainWindow : Window
         HistPct.PositiveBrush = Theme.Good;
         HistPct.AxisLabel = v => v.ToString("0") + "%";
         HistPct.HoverLabel = v => v.ToString("0") + "%";
-        AppsNote.Text = "Estimated power = (battery draw − idle baseline) split by each app's share of CPU time. " +
-                        "It can't see GPU, screen or Wi-Fi use per app, so treat it as a ranking rather than a measurement. " +
-                        "Estimates only appear on battery.";
 
         LoadSettingsUi();
         LoadPlans();
@@ -376,16 +373,45 @@ public partial class MainWindow : Window
         ChemText.Text = string.IsNullOrEmpty(i.Chemistry) ? "--" : i.Chemistry;
     }
 
-    void OnProcesses(List<ProcUsage> list, double totalCpu)
+    void OnProcesses(AppsReport r)
     {
         if (!IsVisible) return;
+        var list = r.Apps;
         double max = list.Count > 0 ? Math.Max(1, list.Max(p => p.CpuPct)) : 1;
         foreach (var p in list) p.BarWidth = Math.Max(2, p.CpuPct / max * 200);
         AppList.ItemsSource = list;
         AppsEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         AppsEmpty.Text = "Nothing is using measurable CPU.";
-        bool onBattery = sampler.Latest?.Discharging == true;
-        CpuTotalText.Text = $"Total CPU {totalCpu:0.0}%" + (onBattery ? $" · battery draw {sampler.AvgDischargeW:0.0} W" : " · plugged in, no power estimates");
+
+        var s = r.Split;
+        string W(double w) => w.ToString("0.0") + " W";
+        bool onBattery = s.BatteryW != null;
+        CpuTotalText.Text = $"Total CPU {r.TotalCpuPct:0.0}%" + (s.BatteryW is double b ? $" · battery draw {b:0.0} W" : " · plugged in");
+
+        if (r.Measured)
+        {
+            SplitApps.Text = W(s.AppsW);
+            SplitAppsSub.Text = r.FloorSettling ? "learning CPU idle…" : "CPU above idle";
+            SplitIdle.Text = W(s.CpuIdleW);
+            SplitGpu.Text = W(s.GpuW);
+            SplitRest.Text = s.RestW is double rest ? W(rest) : "--";
+            SplitRestSub.Text = onBattery ? "display, Wi-Fi, memory, board" : "only measurable on battery";
+            AppsNote.Text = "CPU and graphics power are measured by the processor's own energy counters. " +
+                            "Each app gets the CPU power above idle in proportion to its CPU time. " +
+                            "Screen & rest is battery draw minus CPU power, so it only appears on battery. " +
+                            "Screen, Wi-Fi and GPU use can't be traced to a single app.";
+        }
+        else
+        {
+            SplitApps.Text = onBattery ? W(s.AppsW) : "--";
+            SplitAppsSub.Text = "estimated";
+            SplitIdle.Text = SplitGpu.Text = "--";
+            SplitRest.Text = s.RestW is double rest ? W(rest) : "--";
+            SplitRestSub.Text = onBattery ? "idle baseline" : "only measurable on battery";
+            AppsNote.Text = "This PC's processor has no energy counters, so app power is an estimate: " +
+                            "(battery draw − idle baseline) split by each app's share of CPU time. " +
+                            "Treat it as a ranking rather than a measurement. Estimates only appear on battery.";
+        }
     }
 
     // ---------- history ----------

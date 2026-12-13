@@ -177,14 +177,19 @@ public sealed class ProcUsage
     public string EstText => EstW >= 0.05 ? "~" + EstW.ToString("0.0") + " W" : "--";
 }
 
-/// <summary>Per-app CPU share over the sampling interval, used to split battery drain between apps.</summary>
+/// <summary>
+/// Per-app CPU share over the sampling interval. Splits measured CPU power between apps when the CPU has
+/// energy counters, and falls back to splitting (battery draw − idle baseline) when it doesn't.
+/// </summary>
 public sealed class ProcessTracker : IProcessSource
 {
     Dictionary<int, (string Name, TimeSpan Cpu)> prev = new();
     DateTime prevTime = DateTime.MinValue;
-    public double TotalCpuPct { get; private set; }
 
-    public List<ProcUsage>? Sample(double activeW)
+    /// <summary>Forget the last sample so the next interval starts fresh and lines up with the meter's.</summary>
+    public void Reset() => prevTime = DateTime.MinValue;
+
+    public AppsReport? Sample(double batteryW, double baselineW, CpuPower? cpu, double floorW)
     {
         var now = DateTime.UtcNow;
         var cur = new Dictionary<int, (string, TimeSpan)>();
@@ -204,15 +209,30 @@ public sealed class ProcessTracker : IProcessSource
             }
         }
 
-        List<ProcUsage>? result = null;
+        AppsReport? result = null;
         if (prevTime != DateTime.MinValue)
-        {
-            result = Aggregate(prev, cur, counts, (now - prevTime).TotalSeconds, Environment.ProcessorCount, activeW, out double totalPct);
-            TotalCpuPct = totalPct;
-        }
+            result = Report(prev, cur, counts, (now - prevTime).TotalSeconds, Environment.ProcessorCount,
+                cpu, floorW, batteryW, baselineW);
         prev = cur;
         prevTime = now;
         return result;
+    }
+
+    internal static AppsReport Report(
+        IReadOnlyDictionary<int, (string Name, TimeSpan Cpu)> before,
+        IReadOnlyDictionary<int, (string Name, TimeSpan Cpu)> after,
+        IReadOnlyDictionary<string, int> counts,
+        double elapsedSeconds, int processorCount,
+        CpuPower? cpu, double floorW, double batteryW, double baselineW)
+    {
+        PowerSplit Split(bool used) => cpu != null
+            ? PowerSplit.FromMeter(cpu, floorW, batteryW, used)
+            : PowerSplit.Estimated(batteryW, baselineW, used);
+
+        var split = Split(true);
+        var apps = Aggregate(before, after, counts, elapsedSeconds, processorCount, split.AppsW, out double totalPct);
+        if (totalPct <= 0) split = Split(false);
+        return new AppsReport { Apps = apps, TotalCpuPct = totalPct, Measured = cpu != null, Split = split };
     }
 
     internal static List<ProcUsage> Aggregate(

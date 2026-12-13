@@ -102,16 +102,27 @@ public sealed class SampleData : ISensorSource, IProcessSource
         Model = "Sample Laptop 14",
     };
 
-    public List<ProcUsage>? Sample(double activeW)
+    /// <summary>A made-up CPU meter reading: 2.4 W package, 0.2 W of it graphics, 1.1 W idle floor.</summary>
+    static readonly CpuPower SampleCpu = new(2.4, 0.2);
+    const double SampleIdleFloorW = 1.1;
+
+    public AppsReport? Sample(double batteryW, double baselineW, CpuPower? cpu, double floorW)
     {
         double total = TotalCpuPct;
-        return Apps.Select(a => new ProcUsage
+        var split = PowerSplit.FromMeter(SampleCpu, SampleIdleFloorW, batteryW, true);
+        return new AppsReport
         {
-            Name = a.Name,
-            Count = a.Count,
-            CpuPct = a.Cpu,
-            EstW = activeW * a.Cpu / total,
-        }).ToList();
+            Apps = Apps.Select(a => new ProcUsage
+            {
+                Name = a.Name,
+                Count = a.Count,
+                CpuPct = a.Cpu,
+                EstW = split.AppsW * a.Cpu / total,
+            }).ToList(),
+            TotalCpuPct = total,
+            Measured = true,
+            Split = split,
+        };
     }
 
     /// <summary>Alternating unplug and plug events for the last 30 days, with capacity fading slightly.</summary>

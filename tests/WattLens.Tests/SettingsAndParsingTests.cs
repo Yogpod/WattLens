@@ -105,7 +105,10 @@ public class SettingsAndParsingTests
         Assert.True(s.Discharging);
         Assert.InRange(s.Percent, 18, 92);
         Assert.StartsWith("Sample", data.ReadInfo(new AppSettings()).Model);
-        Assert.All(data.Sample(5)!, p => Assert.StartsWith("sample-", p.Name));
+        var apps = data.Sample(6.8, 3.5, null, 0)!;
+        Assert.All(apps.Apps, p => Assert.StartsWith("sample-", p.Name));
+        Assert.Equal(apps.Split.AppsW, apps.Apps.Sum(p => p.EstW), 6);
+        Assert.Equal(6.8, apps.Split.AppsW + apps.Split.CpuIdleW + apps.Split.GpuW + apps.Split.RestW!.Value, 6);
 
         var events = data.PlugEvents();
         Assert.Equal(events.Count, PowerEvents.Dedupe(events).Count);

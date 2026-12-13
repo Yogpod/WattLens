@@ -18,7 +18,7 @@ battery reports instead of Windows' estimates. It was inspired by
 - **Thermal**: every firmware thermal zone, with throttling shown and implausible readings left out of the hottest-sensor figure
 - **Battery**: health (full charge ÷ design capacity), cycle count, chemistry, and capacity history built from Windows' event log
 - **Adapter**: charging power, charging speed, the current session's charge curve, and plug history from the Kernel-Power event log
-- **Apps**: estimated power per app, worked out from each app's share of CPU time
+- **Apps**: where the power goes (apps, CPU idle, graphics, and screen & rest of the laptop), with CPU power per app measured by the processor's own energy counters
 - **History**: 1 hour to 7 days of power and battery level, plus a session log saved as CSV
 - **Tray icon** showing live wattage, and an **always-on-top mini meter**
 - **Alerts**: high drain, low battery, overheating, and a charge limit you set
@@ -93,7 +93,7 @@ App names on the Apps tab are read live and never saved. To remove all stored da
 - **Temperature**: the `Win32_PerfFormattedData_Counters_ThermalZoneInformation` performance counters.
 - **Plug and capacity history**: Kernel-Power event 105 in the Windows System log.
 - **Power plans**: `powercfg /list` and `/setactive`.
-- **App estimates**: (battery draw − idle baseline) split by each app's share of CPU time.
+- **App power**: the CPU's energy counters (Intel/AMD RAPL, exposed as the `Energy Meter` performance counters, no admin needed). CPU power above a learned idle floor is split by each app's share of CPU time; graphics is the GPU plane; screen & rest is battery draw minus CPU package power. Without energy counters (most ARM devices and VMs), WattLens falls back to splitting (battery draw − idle baseline) by CPU share.
 
 Sensors update every 2 s while a WattLens window is visible and every 10 s in the tray. Both intervals are configurable.
 
@@ -101,7 +101,8 @@ Sensors update every 2 s while a WattLens window is visible and every 10 s in th
 
 - Windows doesn't let apps read the charger's rated wattage, its voltage and current, or the USB-C Power Delivery contract.
 - While plugged in, WattLens only sees the power going into the battery, not the laptop's total draw.
-- App power is an estimate. It can't see GPU, screen, or Wi-Fi use per app, so treat it as a ranking.
+- CPU power is measured, but each app's share of it is still apportioned by CPU time. Screen, Wi-Fi and GPU use can't be traced to a single app, and screen & rest only appears on battery.
+- The CPU idle floor is learned while WattLens runs, so app power may read low for the first minute.
 - "Charge on hold" is inferred when the laptop is plugged in, not charging, and below 97%.
 - History is only recorded while WattLens is running.
 - Available sensors and battery details vary by laptop and driver.
