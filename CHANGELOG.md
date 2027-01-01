@@ -4,7 +4,7 @@ Notable changes to WattLens. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
-## [2.2.0] - 2026-12-31
+## [2.2.0] - 2027-01-01
 
 ### Added
 
