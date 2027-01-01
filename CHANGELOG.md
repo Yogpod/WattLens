@@ -4,6 +4,12 @@ Notable changes to WattLens. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-31
+
+### Added
+
+- WattLens is now open source under the MIT license. The installer and zip include a copy.
+
 ### Changed
 
 - The Apps tab now measures CPU power with the processor's energy counters instead of estimating it from battery draw, and shows where the power goes: apps, CPU idle, graphics, and screen & rest of the laptop. CPU power is also measured while plugged in.
@@ -43,5 +49,6 @@ Notable changes to WattLens. The format follows [Keep a Changelog](https://keepa
 
 Initial version. It was not published as a GitHub release.
 
+[2.2.0]: https://github.com/Yogpod/WattLens/releases/tag/v2.2.0
 [2.1.0]: https://github.com/Yogpod/WattLens/releases/tag/v2.1.0
 [2.0.0]: https://github.com/Yogpod/WattLens/releases/tag/v2.0.0
