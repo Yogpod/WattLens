@@ -124,3 +124,7 @@ To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php
 The app icon is in `src/WattLens/Assets`. `wattlens.svg` is the main artwork, `wattlens-16.svg` is a simplified drawing for 16 px, and `wattlens.ico` is the multi-size icon built into the executable.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)
